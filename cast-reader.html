@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cast Reader</title>
+<style>
+:root{--bg:#f3efe6;--panel:#fffdf8;--ink:#2a2520;--muted:#6f675c;--line:#d9d1c2;--accent:#1f6f6b;--hi:#fbe7a8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171a1c;--panel:#1f2326;--ink:#ece6da;--muted:#a39a8b;--line:#363c40;--accent:#5fc2bb;--hi:#4a4120;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171a1c;--panel:#1f2326;--ink:#ece6da;--muted:#a39a8b;--line:#363c40;--accent:#5fc2bb;--hi:#4a4120;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 2rem/1.1 Georgia,"Times New Roman",serif;margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:60ch}
+.stage{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 14px;margin-bottom:8px}
+.cast{flex:0 0 150px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;transition:transform .15s,border-color .15s}
+.cast.on{transform:translateY(-6px);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.cast svg{width:96px;height:96px;display:block;margin:0 auto 4px}
+.cast b{display:block;font-family:Georgia,serif;font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cast select{width:100%;margin-top:6px;font-size:.78rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px}
+.cast label{display:block;font-size:.72rem;color:var(--muted);margin-top:4px;text-align:left}
+.cast input[type=range]{width:100%}
+.mouth{transform-origin:50px 71px}
+.talk .mouth{animation:yap .22s ease-in-out infinite alternate}
+@keyframes yap{from{transform:scaleY(.4)}to{transform:scaleY(1.8)}}
+@media (prefers-reduced-motion:reduce){.talk .mouth{animation:none;transform:scaleY(1.4)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+:root[data-theme="dark"] button.primary{color:#0e1514}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.primary{color:#0e1514}}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bar .grow{flex:1}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+textarea{width:100%;min-height:340px;resize:vertical;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#script{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:340px;max-height:520px;overflow:auto;font:1.05rem/1.55 Georgia,serif}
+.ln{padding:6px 10px;border-radius:8px;cursor:pointer}
+.ln.now{background:var(--hi)}
+.ln span{font-weight:700;margin-right:8px}
+.note{font-size:.85rem;color:var(--muted);border-left:3px solid var(--line);padding-left:12px;margin:18px 0}
+.err{color:#b3261e;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Cast Reader</h1>
+<p class="sub">Paste a transcript, give each speaker a face and a voice, and listen to it performed. Lines look like <code>NAME: what they say</code>.</p>
+
+<div class="stage" id="stage" aria-label="Cast"></div>
+
+<div class="bar">
+  <button class="primary" id="play">Play</button>
+  <button id="pause">Pause</button>
+  <button id="stop">Stop</button>
+  <label for="rate" style="margin-left:8px">Speed</label>
+  <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1">
+  <span class="grow"></span>
+  <label for="sample">Sample</label>
+  <select id="sample"></select>
+  <button id="upload" type="button">Upload .txt</button>
+  <input type="file" id="file" accept=".txt,text/plain" hidden>
+</div>
+<div class="bar"><button id="neural" type="button">Load natural voices (Kokoro)</button><span id="nstat" style="color:var(--muted);font-size:.9rem"></span></div>
+<div id="msg" class="err" role="status"></div>
+
+<div class="cols">
+  <textarea id="src" aria-label="Transcript text" spellcheck="false"></textarea>
+  <div id="script" aria-live="off"></div>
+</div>
+
+<p class="note"><b>Public-domain text.</b> The built-in samples are Shakespeare (1597) and Lewis Carroll (1865), both public domain worldwide. If you paste your own text, check that it is public domain first. Project Gutenberg is a good source.</p>
+<p class="note"><b>About the voices.</b> The voices come from your device’s speech engine (the browser’s Web Speech API). Those voices are supplied by your operating system and are not themselves public domain. The optional natural voices use Kokoro, an open-source neural model with 28 English voices (US and UK), licensed Apache 2.0 and trained on public-domain and permissive audio. Apache 2.0 is open source rather than public domain. The model (about 90 MB) downloads once, runs entirely in your browser, and needs a page that is allowed to fetch it, so if the button fails here, download the app file and serve it from your own computer.</p>
+</main>
+
+<script>
+const SAMPLES={
+"Romeo and Juliet (balcony)":`NARRATOR: Act two, scene two. Capulet's orchard.
+JULIET: O Romeo, Romeo! wherefore art thou Romeo? Deny thy father and refuse thy name.
+ROMEO: Shall I hear more, or shall I speak at this?
+JULIET: 'Tis but thy name that is my enemy.
+JULIET: What's in a name? That which we call a rose by any other name would smell as sweet.
+ROMEO: I take thee at thy word. Call me but love, and I'll be new baptized.
+JULIET: What man art thou that thus bescreened in night so stumblest on my counsel?`,
+"Alice in Wonderland":`NARRATOR: Alice was beginning to get very tired of sitting by her sister on the bank. Suddenly a White Rabbit with pink eyes ran close by her.
+RABBIT: Oh dear! Oh dear! I shall be too late!
+NARRATOR: Alice started to her feet, and burning with curiosity, ran across the field after it.
+ALICE: Curiouser and curiouser!
+CATERPILLAR: Who are you?
+ALICE: I hardly know, sir, just at present. I know who I was when I got up this morning, but I think I must have been changed several times since then.`};
+
+const SKINS=["#f1c9a5","#d9a577","#a86f45","#7a4b2c","#f6d9bf"];
+const HAIRS=["#2b1d14","#6b3f1d","#c9a24a","#8c8c8c","#a33b2f","#1b1b2e"];
+const BGS=["#cfe6e3","#f3d9c4","#d9d4ee","#e8e2b5","#f1ccd2","#c9dcef"];
+const $=id=>document.getElementById(id);
+const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+
+let voices=[],cast={},lines=[],idx=0,playing=false,paused=false,token=0,neural=false,tts=null,curAudio=null;
+const NV="af_heart am_michael bf_emma bm_george af_bella am_adam bf_lily bm_lewis af_nicole am_puck bf_isabella bm_fable af_sarah am_eric bf_alice bm_daniel af_sky am_liam af_nova am_onyx af_river am_echo af_kore am_fenrir af_jessica af_alloy af_aoede am_santa".split(" ").map(id=>{const nm=id.slice(3);return{id,label:nm[0].toUpperCase()+nm.slice(1)+" ("+(id[0]==="a"?"US":"UK")+", "+(id[1]==="f"?"F":"M")+")"}});
+const cache=new Map();
+const nvoiceFor=c=>c.nvoice||NV[c.slot%NV.length].id;
+function gen(text,c){const v=nvoiceFor(c),k=v+"|"+text;if(!cache.has(k))cache.set(k,tts.generate(text,{voice:v}).then(a=>URL.createObjectURL(a.toBlob())));return cache.get(k)}
+function speakNeural(text,c,onend){
+  const my=token;
+  gen(text,c).then(url=>{
+    if(my!==token)return;
+    const a=new Audio(url);a.playbackRate=+$('rate').value;curAudio=a;
+    a.onended=onend;a.onerror=onend;a.play().catch(onend);
+    const n=lines[idx+1];if(n)gen(n.text,cast[n.who]).catch(()=>{});
+  }).catch(e=>{$('msg').textContent='Natural voice failed: '+e.message;onend()});
+}
+
+function loadVoices(){voices=speechSynthesis.getVoices();renderCast()}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
+else $('msg').textContent='This browser has no speech synthesis. Try Chrome, Edge, Safari or Firefox.';
+
+function parse(){
+  lines=[];
+  $('src').value.split(/\n+/).forEach(raw=>{
+    const t=raw.trim();if(!t)return;
+    const m=t.match(/^([A-Za-z][\w .'\-]{0,24}):\s*(.+)$/);
+    lines.push(m?{who:m[1].trim().toUpperCase(),text:m[2]}:{who:"NARRATOR",text:t});
+  });
+  const names=[...new Set(lines.map(l=>l.who))];
+  names.forEach((n,i)=>{
+    if(!cast[n]){const h=hash(n);cast[n]={skin:SKINS[h%5],hair:HAIRS[(h>>3)%6],bg:BGS[(h>>5)%6],style:(h>>7)%3,voice:null,pitch:0.8+((h>>9)%9)*0.1,slot:Object.keys(cast).length}}
+  });
+  Object.keys(cast).forEach(n=>{if(!names.includes(n))delete cast[n]});
+  renderScript();renderCast();
+}
+
+function avatar(c){
+  const hair=[
+   `<path d="M18 52 Q18 14 50 14 Q82 14 82 52 Q70 32 50 32 Q30 32 18 52Z" fill="${c.hair}"/>`,
+   `<path d="M16 70 Q10 12 50 12 Q90 12 84 70 L76 70 Q78 30 50 30 Q22 30 24 70Z" fill="${c.hair}"/>`,
+   `<path d="M20 44 Q24 16 50 16 Q76 16 80 44 Q64 26 50 26 Q36 26 20 44Z" fill="${c.hair}"/><circle cx="50" cy="12" r="8" fill="${c.hair}"/>`][c.style];
+  return `<svg viewBox="0 0 100 100" role="img" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${c.bg}"/>
+  <rect x="38" y="76" width="24" height="16" rx="6" fill="${c.skin}"/>
+  <ellipse cx="50" cy="52" rx="27" ry="30" fill="${c.skin}"/>${hair}
+  <circle cx="40" cy="50" r="3.2" fill="#2a2520"/><circle cx="60" cy="50" r="3.2" fill="#2a2520"/>
+  <ellipse class="mouth" cx="50" cy="71" rx="9" ry="3.5" fill="#7a2e2e"/></svg>`;
+}
+
+function renderCast(){
+  const stage=$('stage');const active=lines[idx]&&playing?lines[idx].who:null;
+  stage.innerHTML="";
+  Object.entries(cast).forEach(([n,c])=>{
+    const d=document.createElement('div');d.className='cast';d.dataset.who=n;
+    const opts=neural?NV.map(v=>`<option value="${v.id}" ${c.nvoice===v.id?'selected':''}>${v.label}</option>`).join(''):voices.map((v,i)=>`<option value="${i}" ${c.voice===i?'selected':''}>${v.name} (${v.lang})</option>`).join('');
+    d.innerHTML=avatar(c)+`<b title="${n}">${n[0]+n.slice(1).toLowerCase()}</b>
+      <select aria-label="Voice for ${n}"><option value="">Auto voice</option>${opts}</select>
+      <label ${neural?'style="display:none"':''}>Pitch<input type="range" min="0.5" max="1.8" step="0.1" value="${c.pitch}" aria-label="Pitch for ${n}"></label>`;
+    d.querySelector('select').onchange=e=>{const val=e.target.value;if(neural)c.nvoice=val||null;else c.voice=val===""?null:+val};
+    d.querySelector('input').oninput=e=>{c.pitch=+e.target.value};
+    stage.appendChild(d);
+  });
+  if(active)mark(active);
+}
+function mark(who){document.querySelectorAll('.cast').forEach(d=>{const on=d.dataset.who===who;d.classList.toggle('on',on);d.classList.toggle('talk',on)})}
+function unmark(){document.querySelectorAll('.cast').forEach(d=>d.classList.remove('on','talk'))}
+
+function renderScript(){
+  const s=$('script');s.innerHTML="";
+  lines.forEach((l,i)=>{const d=document.createElement('div');d.className='ln';d.id='ln'+i;
+    d.innerHTML=`<span></span>`;d.firstChild.textContent=l.who[0]+l.who.slice(1).toLowerCase()+':';
+    d.append(document.createTextNode(l.text));d.onclick=()=>{stopAll();idx=i;play()};s.appendChild(d)});
+}
+
+function pickVoice(c){
+  if(!voices.length)return null;
+  if(c.voice!==null&&voices[c.voice])return voices[c.voice];
+  const en=voices.filter(v=>/^en/i.test(v.lang));const pool=en.length?en:voices;
+  return pool[c.slot%pool.length];
+}
+
+/* The only place that touches a speech engine. Swap this to use another synthesizer. */
+function speak(text,c,onend){
+  if(neural)return speakNeural(text,c,onend);
+  const u=new SpeechSynthesisUtterance(text);
+  const v=pickVoice(c);if(v){u.voice=v;u.lang=v.lang}
+  u.pitch=c.pitch;u.rate=+$('rate').value;
+  u.onend=onend;u.onerror=onend;
+  speechSynthesis.speak(u);
+}
+
+function step(my){
+  if(my!==token)return;
+  if(idx>=lines.length){stopAll();return}
+  const l=lines[idx];
+  document.querySelectorAll('.ln.now').forEach(e=>e.classList.remove('now'));
+  const el=$('ln'+idx);el.classList.add('now');el.scrollIntoView({block:'nearest',behavior:'smooth'});
+  mark(l.who);
+  speak(l.text,cast[l.who],()=>{if(my!==token)return;idx++;step(my)});
+}
+function play(){
+  if(!neural&&!('speechSynthesis' in window))return;
+  if(paused){if(neural){if(curAudio)curAudio.play()}else speechSynthesis.resume();paused=false;if(lines[idx])mark(lines[idx].who);return}
+  if(!lines.length){$('msg').textContent='Add some text first.';return}
+  $('msg').textContent="";speechSynthesis.cancel();playing=true;token++;
+  if(idx>=lines.length)idx=0;step(token);
+}
+function stopAll(){token++;speechSynthesis.cancel();if(curAudio){curAudio.pause();curAudio=null}playing=false;paused=false;idx=0;unmark();document.querySelectorAll('.ln.now').forEach(e=>e.classList.remove('now'))}
+
+$('neural').onclick=async()=>{
+  const b=$('neural'),st=$('nstat');
+  if(neural){neural=false;stopAll();b.textContent='Load natural voices (Kokoro)';st.textContent='Using device voices.';renderCast();return}
+  b.disabled=true;$('msg').textContent='';st.textContent='Loading Kokoro (about 90 MB the first time)...';
+  try{
+    if(!tts){
+      const mod=await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm');
+      const gpu=!!navigator.gpu;
+      tts=await mod.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:gpu?'fp32':'q8',device:gpu?'webgpu':'wasm',progress_callback:p=>{if(p&&p.status==='progress')st.textContent='Downloading '+Math.round(p.progress)+'%'}});
+    }
+    neural=true;stopAll();b.textContent='Use device voices instead';st.textContent='Natural voices ready.';renderCast();
+  }catch(e){
+    st.textContent='';
+    $('msg').textContent='Could not load natural voices here ('+(e&&e.message?e.message:'blocked')+'). This hosted page may block model downloads. Download the app file and run it from your own computer instead.';
+  }
+  b.disabled=false;
+};
+$('play').onclick=play;
+$('pause').onclick=()=>{if(playing&&!paused){if(neural){if(curAudio)curAudio.pause()}else speechSynthesis.pause();paused=true;document.querySelectorAll('.cast').forEach(d=>d.classList.remove('talk'))}};
+$('stop').onclick=stopAll;
+$('src').oninput=()=>{stopAll();parse()};
+const sel=$('sample');
+Object.keys(SAMPLES).forEach(k=>sel.add(new Option(k,k)));
+sel.onchange=()=>{stopAll();$('src').value=SAMPLES[sel.value];parse()};
+$('src').value=SAMPLES[sel.value];parse();
+$('upload').onclick=()=>$('file').click();
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(!/\.txt$/i.test(f.name)&&f.type!=='text/plain'){$('msg').textContent='Please choose a .txt file.';e.target.value='';return}
+  if(f.size>2*1024*1024){$('msg').textContent='That file is over 2 MB. Try a shorter excerpt.';e.target.value='';return}
+  const r=new FileReader();
+  r.onload=()=>{stopAll();$('msg').textContent='';$('src').value=String(r.result).replace(/\r\n?/g,'\n');parse();e.target.value=''};
+  r.onerror=()=>{$('msg').textContent='Could not read that file.'};
+  r.readAsText(f);
+};
+window.addEventListener('beforeunload',()=>speechSynthesis.cancel());
+</script>
+</body>
+</html>
