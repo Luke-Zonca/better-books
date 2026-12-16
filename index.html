@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Better Books</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5f5b'/%3E%3Cpath d='M8 9h7a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H8zM24 9h-5a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h5z' fill='%23f6f1e6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  // Apply the saved theme before first paint to avoid a flash.
+  try { var m = document.cookie.match(/(?:^|; )bb_prefs=([^;]*)/); var p = JSON.parse(m ? decodeURIComponent(m[1]) : (localStorage.getItem('bb_prefs') || '{}'));
+    if (p.theme && p.theme !== 'auto') document.documentElement.dataset.theme = p.theme; } catch (e) {}
+</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6v12M18 6.5v11a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l7.8-5.5a.8.8 0 0 1 1.2.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 6v12M6 6.5v11a.8.8 0 0 0 1.2.7l7.8-5.5a.8.8 0 0 0 0-1.4L7.2 5.8A.8.8 0 0 0 6 6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4-6 4V4.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mark-on" viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4-6 4V4.5a1 1 0 0 1 1-1z" fill="currentColor"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18" cy="12" r="1.7" fill="currentColor"/></symbol>
+</svg>
+
+<div id="fileWarn" class="file-warn" hidden>
+  <h1>Better Books needs to run from a local web address</h1>
+  <p>You opened this page straight from a file, so the browser blocks the parts it needs: saved positions (cookies), your library, and the natural voices.</p>
+  <p>Open Terminal in the <code>better-books</code> folder and run:</p>
+  <pre>./serve.sh</pre>
+  <p>Then visit <a href="http://localhost:8000">http://localhost:8000</a>.</p>
+</div>
+
+<!-- ================= LIBRARY ================= -->
+<section id="library" class="view" aria-label="Library">
+  <header class="lib-head">
+    <a class="brand" href="#" aria-label="Better Books home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 9h7a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H8zM24 9h-5a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h5z" fill="var(--bg)"/></svg>
+      <span>Better Books</span>
+    </a>
+    <div class="lib-actions">
+      <button class="icon-btn" id="libTheme" title="Change theme" aria-label="Change theme"><svg><use href="#i-moon"/></svg></button>
+      <button class="btn primary" id="addBtn">Add a book</button>
+    </div>
+  </header>
+
+  <div class="lib-body">
+    <div id="hero"></div>
+
+    <div class="shelf-head">
+      <h2>Your library</h2>
+      <span id="bookCount" class="muted"></span>
+    </div>
+    <div id="shelf" class="shelf"></div>
+
+    <div id="drop" class="drop">
+      <p class="drop-title">Add a book</p>
+      <p class="muted">Drop an <b>.epub</b> or <b>.txt</b> file anywhere on this page, or</p>
+      <div class="drop-actions">
+        <button class="btn" id="chooseFile">Choose a file</button>
+        <button class="btn" id="pasteBtn">Paste text</button>
+      </div>
+      <p class="muted small">Looking for something to read? <a href="https://www.gutenberg.org/ebooks/search/?sort_order=downloads" target="_blank" rel="noopener">Project Gutenberg</a> has 70,000+ free public-domain books. Download the <b>EPUB</b> and drop it here.</p>
+    </div>
+
+    <footer class="lib-foot">
+      <p><b>Where your things are kept.</b> Books and bookmarks are stored in this browser (IndexedDB). Your place in each book and your reading preferences are saved in cookies on this site, so you return to the exact sentence you left. Nothing is uploaded anywhere.</p>
+      <p id="cookieNote" hidden></p>
+      <p><b>Voices.</b> <span id="voiceCount">Over a thousand</span> voices. The natural ones are open models that run on your computer, not in the cloud: <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a> (Apache 2.0) and <a href="https://github.com/rhasspy/piper" target="_blank" rel="noopener">Piper</a>. Only Piper voices trained on public-domain, CC0, CC BY or similarly open recordings are included. Each voice model downloads once, then works offline.</p>
+    </footer>
+  </div>
+</section>
+
+<!-- ================= READER ================= -->
+<section id="reader" class="view" aria-label="Reader" hidden>
+  <header id="topbar" class="topbar">
+    <button class="icon-btn" id="backBtn" title="Back to library" aria-label="Back to library"><svg><use href="#i-back"/></svg></button>
+    <div class="tb-title">
+      <b id="rTitle"></b>
+      <span id="rChapter" class="muted"></span>
+    </div>
+    <div class="tb-actions">
+      <button class="icon-btn" id="tocBtn" title="Contents" aria-label="Contents"><svg><use href="#i-toc"/></svg></button>
+      <button class="icon-btn" id="marksBtn" title="Bookmarks" aria-label="Bookmarks"><svg><use href="#i-mark"/></svg><span id="markCount" class="badge" hidden></span></button>
+      <button class="icon-btn text" id="typeBtn" title="Reading settings" aria-label="Reading settings">Aa</button>
+    </div>
+  </header>
+
+  <div class="progress" aria-hidden="true"><div id="progressFill"></div></div>
+
+  <main id="page" class="page">
+    <article id="text" class="text"></article>
+    <nav id="chapterNav" class="chapter-nav" aria-label="Chapter navigation"></nav>
+  </main>
+
+  <div id="gutter" class="gutter" hidden>
+    <button id="gPlay" title="Read aloud from here" aria-label="Read aloud from this paragraph"><svg><use href="#i-play"/></svg></button>
+    <button id="gMark" title="Bookmark this paragraph" aria-label="Bookmark this paragraph"><svg><use href="#i-mark"/></svg></button>
+  </div>
+
+  <footer id="player" class="player" aria-label="Read aloud">
+    <div class="pl-main">
+      <button class="icon-btn" id="prevBtn" title="Previous sentence (←)" aria-label="Previous sentence"><svg><use href="#i-prev"/></svg></button>
+      <button class="play" id="playBtn" title="Play / pause (Space)" aria-label="Play"><svg><use href="#i-play"/></svg><span class="spinner" aria-hidden="true"></span></button>
+      <button class="icon-btn" id="nextBtn" title="Next sentence (→)" aria-label="Next sentence"><svg><use href="#i-next"/></svg></button>
+    </div>
+    <button class="pl-voice" id="voiceBtn" title="Choose a voice">
+      <svg><use href="#i-voice"/></svg>
+      <span><b id="voiceName">Voice</b><small id="plStatus" class="muted">Ready</small></span>
+    </button>
+    <div class="pl-opts">
+      <label class="sel" title="Speed"><span class="sr">Speed</span>
+        <select id="rate">
+          <option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option>
+          <option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option><option value="2">2×</option>
+        </select>
+      </label>
+      <label class="sel" title="Sleep timer"><span class="sr">Sleep timer</span>
+        <select id="sleep">
+          <option value="">No timer</option><option value="10">10 min</option><option value="20">20 min</option>
+          <option value="30">30 min</option><option value="60">1 hour</option><option value="chapter">End of chapter</option>
+        </select>
+      </label>
+    </div>
+  </footer>
+</section>
+
+<!-- ================= DRAWERS ================= -->
+<div id="scrim" class="scrim" hidden></div>
+
+<aside id="tocDrawer" class="drawer left" aria-label="Contents" hidden>
+  <header><h2>Contents</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+  <div class="drawer-sub muted" id="tocMeta"></div>
+  <ol id="tocList" class="toc"></ol>
+</aside>
+
+<aside id="marksDrawer" class="drawer right" aria-label="Bookmarks" hidden>
+  <header><h2>Bookmarks</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+  <div class="drawer-sub"><button class="btn small" id="addMarkBtn"><svg><use href="#i-mark"/></svg> Bookmark where I am <kbd>B</kbd></button></div>
+  <div id="marksList" class="marks"></div>
+</aside>
+
+<aside id="voiceDrawer" class="drawer right wide" aria-label="Voices" hidden>
+  <header><h2>Voices</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+  <div id="castBox" class="cast-box" hidden></div>
+  <div class="voice-tools">
+    <input id="voiceSearch" type="search" placeholder="Search voices" aria-label="Search voices">
+    <div class="chips" id="voiceChips" role="group" aria-label="Filter voices">
+      <button data-f="all" class="on">All</button><button data-f="US">American</button><button data-f="UK">British</button>
+      <button data-f="Female">Female</button><button data-f="Male">Male</button><button data-f="top">Top picks</button>
+    </div>
+  </div>
+  <div id="voiceList" class="voice-list"></div>
+</aside>
+
+<div id="typePop" class="pop" hidden role="dialog" aria-label="Reading settings">
+  <div class="pop-row themes" role="group" aria-label="Theme">
+    <button data-theme="paper" class="sw paper">Paper</button>
+    <button data-theme="sepia" class="sw sepia">Sepia</button>
+    <button data-theme="night" class="sw night">Night</button>
+    <button data-theme="auto" class="sw auto">Auto</button>
+  </div>
+  <div class="pop-row fonts" role="group" aria-label="Typeface">
+    <button data-font="serif" class="f-serif">Book</button>
+    <button data-font="classic" class="f-classic">Classic</button>
+    <button data-font="sans" class="f-sans">Sans</button>
+  </div>
+  <label class="pop-row slider"><span>Text size</span><input type="range" id="optSize" min="15" max="30" step="1"><output id="optSizeOut"></output></label>
+  <label class="pop-row slider"><span>Line spacing</span><input type="range" id="optLh" min="1.4" max="2.2" step="0.05"><output id="optLhOut"></output></label>
+  <label class="pop-row slider"><span>Page width</span><input type="range" id="optMeasure" min="26" max="48" step="1"><output id="optMeasureOut"></output></label>
+  <label class="pop-row check"><input type="checkbox" id="optJustify"> Justify text</label>
+  <label class="pop-row check"><input type="checkbox" id="optFollow"> Follow along while listening</label>
+</div>
+
+<dialog id="pasteDlg" class="dlg">
+  <form method="dialog" id="pasteForm">
+    <h2>Paste a book</h2>
+    <div class="row2">
+      <label>Title<input id="pTitle" placeholder="Untitled"></label>
+      <label>Author<input id="pAuthor" placeholder="Optional"></label>
+    </div>
+    <label>Text<textarea id="pText" rows="12" placeholder="Paste text here. Blank lines separate paragraphs. Lines like “CHAPTER II” start new chapters. Lines like “ROMEO: …” get a voice per character."></textarea></label>
+    <p class="muted small">Only add text you have the right to use. Public-domain works from Project Gutenberg are a safe source.</p>
+    <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Add to library</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="dl" class="dl" hidden><span id="dlLabel"></span><div class="dl-bar"><div id="dlFill"></div></div></div>
+<input type="file" id="fileInput" accept=".epub,.txt,application/epub+zip,text/plain" hidden multiple>
+
+<script>
+  if (location.protocol === 'file:') { document.getElementById('fileWarn').hidden = false; document.getElementById('library').hidden = true; }
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
